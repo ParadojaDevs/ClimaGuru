@@ -74,18 +74,28 @@ export default function PublicMap() {
   const [panelHidden, setPanelHidden] = useState(false);
   // Overlay activo publicado por el visor; null si no debe dibujarse.
   const [radarOverlay, setRadarOverlay] = useState(null);
-  const [overlayError, setOverlayError] = useState("");
+  // Falla de carga ligada a la URL concreta que fallo. Cambiar opacidad o
+  // visibilidad republica el mismo overlay y no debe borrar el aviso; solo un
+  // overlay nuevo (otra URL) habilita un intento limpio.
+  const [overlayFailure, setOverlayFailure] = useState(null);
 
   // Identidad estable: el visor publica en un efecto que depende de esta
   // funcion; recrearla en cada render provocaria un bucle de actualizaciones.
   const handleOverlayChange = useCallback((next) => {
     setRadarOverlay(next);
-    setOverlayError("");
+    setOverlayFailure((current) =>
+      current && next?.url === current.url ? current : null
+    );
   }, []);
 
-  const handleOverlayError = useCallback(() => {
-    setOverlayError("No se pudo cargar la imagen del overlay del radar.");
+  const handleOverlayError = useCallback((url) => {
+    setOverlayFailure({
+      url,
+      message: "No se pudo cargar la imagen del overlay del radar.",
+    });
   }, []);
+
+  const overlayError = overlayFailure?.message || "";
 
   useEffect(() => {
     let alive = true;

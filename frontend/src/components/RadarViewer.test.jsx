@@ -235,6 +235,52 @@ describe("RadarViewer — overlay geografico", () => {
     expect(lastOverlay(onChange)?.url).toBe(munUrl);
   });
 
+  it("descarta una respuesta tardia del radar anterior", async () => {
+    const onChange = vi.fn();
+    const guaStamp = cotStamp(-2);
+    const guaUrl = `https://bart.ideam.gov.co/ospa/GUA${guaStamp}_z_Transp.png`;
+    const munStamp = cotStamp(-1);
+    const munUrl = `https://bart.ideam.gov.co/ospa/MUN${munStamp}_z_Transp.png`;
+    let resolveGua;
+
+    vi.mocked(fetchRadarOverlay).mockImplementation((radarId) => {
+      if (radarId === "guaviare") {
+        // GUA responde tarde: su promesa queda pendiente.
+        return new Promise((resolve) => {
+          resolveGua = () =>
+            resolve({
+              kind: "overlay:guaviare",
+              stamp: guaStamp,
+              url: guaUrl,
+              station: { code: "GUA", name: "Guaviare" },
+              georef: guaGeoref,
+            });
+        });
+      }
+      return Promise.resolve({
+        kind: "overlay:munchique",
+        stamp: munStamp,
+        url: munUrl,
+        station: { code: "MUN", name: "Munchique" },
+        georef: munGeoref,
+      });
+    });
+
+    render(
+      <RadarViewer stations={stations} focusId="guaviare" onOverlayChange={onChange} />
+    );
+    await waitFor(() => expect(typeof resolveGua).toBe("function"));
+
+    fireEvent.click(screen.getByRole("button", { name: "MUN" }));
+    await waitFor(() => expect(lastOverlay(onChange)?.radarId).toBe("munchique"));
+
+    // La respuesta de GUA llega despues: no debe reemplazar a MUN.
+    resolveGua();
+    await waitFor(() => expect(lastOverlay(onChange)?.url).toBe(munUrl));
+    expect(lastOverlay(onChange)?.radarId).toBe("munchique");
+    expect(screen.queryByText(GUA_WARNING)).not.toBeInTheDocument();
+  });
+
   it("limpia el overlay al desmontar", async () => {
     const onChange = vi.fn();
     mockOverlay("guaviare");

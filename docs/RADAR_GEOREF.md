@@ -126,6 +126,13 @@ Fuente de los bounds:
   geografico mientras el overlay aproximado esta visible.
 - `RadarViewer.jsx` publica el overlay activo y ofrece mostrar/ocultar y
   opacidad. Al cambiar de radar o desmontar el panel, la capa se retira.
+- Si la imagen falla, la capa se oculta y se informa el error; el aviso queda
+  ligado a la URL que fallo, asi que mover la opacidad o la visibilidad no lo
+  borra y solo una URL nueva habilita un intento limpio.
+- Cambiar de radar mientras hay una peticion en curso no mezcla respuestas: el
+  visor descarta la respuesta tardia del radar anterior.
+- Una edad negativa (reloj del cliente atrasado) se normaliza a 0; solo una
+  edad ausente o no numerica bloquea el dibujo por `unknown_age`.
 - Si la imagen falla, la capa se oculta y se informa el error. No se presenta
   una imagen antigua como dato actual.
 

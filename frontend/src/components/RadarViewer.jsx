@@ -7,7 +7,7 @@
 // El visor tambien publica el overlay activo al mapa (via onOverlayChange)
 // solo cuando la politica geografica del backend lo autoriza.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchRadarLatest,
   fetchRadarOverlay,
@@ -36,6 +36,9 @@ export default function RadarViewer({ stations, focusId, onOverlayChange, overla
   const [frameIndex, setFrameIndex] = useState(0);
   const [overlayVisible, setOverlayVisible] = useState(true);
   const [overlayOpacity, setOverlayOpacity] = useState(DEFAULT_OVERLAY_OPACITY);
+  // Numero de la peticion en curso. Una respuesta que llega tarde (radar
+  // anterior) se descarta para no pisar la seleccion actual.
+  const requestSeq = useRef(0);
 
   // Si el usuario hace click en un radar del mapa, saltar a ese radar.
   useEffect(() => {
@@ -45,6 +48,9 @@ export default function RadarViewer({ stations, focusId, onOverlayChange, overla
   }, [focusId]);
 
   const load = useCallback(async (src) => {
+    const seq = ++requestSeq.current;
+    const isCurrent = () => seq === requestSeq.current;
+
     setLoading(true);
     setError("");
     setOverlay(null);
@@ -54,6 +60,7 @@ export default function RadarViewer({ stations, focusId, onOverlayChange, overla
     try {
       if (src === COMPOSITE) {
         const data = await fetchRadarLatest();
+        if (!isCurrent()) return;
         setComposite(data);
       } else {
         // Overlay y frames en paralelo; si el overlay esta sin datos
@@ -62,6 +69,8 @@ export default function RadarViewer({ stations, focusId, onOverlayChange, overla
           fetchRadarOverlay(src),
           fetchRadarFrames(src),
         ]);
+        // Si mientras tanto se pidio otro radar, esta respuesta ya no vale.
+        if (!isCurrent()) return;
         const okOverlay = ov.status === "fulfilled" ? ov.value : null;
         const okFrames = fr.status === "fulfilled" ? fr.value.frames || [] : [];
 
@@ -91,9 +100,12 @@ export default function RadarViewer({ stations, focusId, onOverlayChange, overla
         setFrameIndex(Math.max(0, okFrames.length - 1));
       }
     } catch (err) {
+      if (!isCurrent()) return;
       setError(err.message || "Radar no disponible");
     } finally {
-      setLoading(false);
+      // Solo la peticion vigente controla el spinner; una respuesta obsoleta
+      // no debe apagarlo mientras la nueva sigue en curso.
+      if (isCurrent()) setLoading(false);
     }
   }, []);
 

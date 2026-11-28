@@ -45,6 +45,8 @@ export function toLeafletBounds(bounds) {
 //      -> bloqueado (BAR/CAR y cualquier respuesta incoherente);
 //   3. visualizacion aproximada sin aviso -> bloqueado (nunca sin aviso);
 //   4. edad desconocida o invalida -> bloqueado (no se asume que sea fresca);
+//      una edad negativa (reloj del cliente atrasado) se trata como 0, no como
+//      desconocida: el frame existe y su sello es valido;
 //   5. frame fuera de la ventana de frescura -> no se dibuja;
 //   6. en cualquier otro caso -> permitido (con aviso si es aproximado).
 export function overlayDecision({
@@ -82,14 +84,16 @@ export function overlayDecision({
     return { ...blocked, approximate, reason: "missing_warning" };
   }
 
-  const ageKnown =
-    typeof ageMinutes === "number" &&
-    Number.isFinite(ageMinutes) &&
-    ageMinutes >= 0;
+  const ageKnown = typeof ageMinutes === "number" && Number.isFinite(ageMinutes);
 
   if (!ageKnown) {
     return { ...blocked, approximate, warning, reason: "unknown_age" };
   }
+
+  // Un reloj de cliente atrasado puede dar una edad negativa. El sello sigue
+  // siendo valido y el frame no puede ser mas nuevo que "ahora": se normaliza
+  // a 0 en vez de bloquearlo como si no se conociera la edad.
+  const age = Math.max(0, ageMinutes);
 
   const maxAge =
     typeof maxAgeMinutes === "number" &&
@@ -97,7 +101,7 @@ export function overlayDecision({
     maxAgeMinutes >= 0
       ? maxAgeMinutes
       : OVERLAY_MAX_AGE_MINUTES;
-  const stale = ageMinutes > maxAge;
+  const stale = age > maxAge;
 
   if (stale) {
     return { ...blocked, approximate, warning, stale: true, reason: "stale" };

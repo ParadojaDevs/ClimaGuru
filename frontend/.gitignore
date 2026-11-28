@@ -10,3 +10,6 @@ node_modules/
 .next/
 .env*.local
 .DS_Store
+
+# Artefactos de Vitest (reportes generados, no versionar)
+.vitest/

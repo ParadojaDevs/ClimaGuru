@@ -158,11 +158,18 @@ describe('radarOverlayPolicy', () => {
     })
 
     it('blocks when age is unknown or invalid', () => {
-      for (const ageMinutes of [undefined, null, 'invalid', NaN, Infinity, -1]) {
+      for (const ageMinutes of [undefined, null, 'invalid', NaN, Infinity]) {
         const decision = overlayDecision({ georef: baseGeoref, ageMinutes })
         expect(decision.renderAllowed).toBe(false)
         expect(decision.reason).toBe('unknown_age')
       }
+    })
+
+    it('treats a negative age (client clock behind) as fresh', () => {
+      const decision = overlayDecision({ georef: baseGeoref, ageMinutes: -3 })
+      expect(decision.renderAllowed).toBe(true)
+      expect(decision.stale).toBe(false)
+      expect(decision.reason).toBe('')
     })
 
     it('uses custom maxAgeMinutes when provided', () => {
